@@ -4,6 +4,8 @@
 
 A multi-agent hospital policy assistant built with LangGraph, Pinecone, and Gradio.
 
+> Full technical documentation (architecture, access control, security model, configuration): [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+
 ## Project Structure
 
 ```
@@ -50,7 +52,13 @@ medic-astro/
    OPENROUTER_API_KEY=your-key-here
    PINECONE_API_KEY=your-key-here
    DEEPSEEK_API_KEY=your-key-here
+   TAVILY_API_KEY=your-key-here
+   TURSO_DATABASE_URL=your-url-here
+   TURSO_AUTH_TOKEN=your-token-here
+   TURSO_PATIENTS_URL=your-url-here
+   TURSO_PATIENTS_TOKEN=your-token-here
    ```
+   See the [full documentation](docs/DOCUMENTATION.md) for optional variables.
 
 5. Run the app from the project root:
    ```bash

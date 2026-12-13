@@ -1,0 +1,12 @@
+.git
+.github
+.devcontainer
+.vscode
+.env
+.env.*
+__pycache__/
+*.pyc
+*.sqlite
+docs/
+scripts/
+README.md

@@ -80,9 +80,13 @@ def route_after_human(state: HospitalAgentState) -> str:
 # ═════════════════════════════════════════════════════════════════════════════
 # Checkpointer
 # ═════════════════════════════════════════════════════════════════════════════
-# DEV_MODE=true  -> throwaway checkpoint DB in the OS temp dir (fresh each run)
-# DEV_MODE=false -> persistent DB at CHECKPOINT_DB_PATH (default: project root)
+# CHECKPOINT_DATABASE_URL set -> PostgreSQL (e.g. Cloud SQL). Conversations and pending
+#                                human reviews survive restarts and are shared by every instance.
+# otherwise (SQLite, single process only):
+#   DEV_MODE=true  -> throwaway DB in the OS temp dir (fresh each run)
+#   DEV_MODE=false -> persistent DB at CHECKPOINT_DB_PATH (default: project root)
 DEV_MODE = os.getenv("DEV_MODE", "true").lower() == "true"
+CHECKPOINT_DATABASE_URL = os.getenv("CHECKPOINT_DATABASE_URL", "").strip()
 
 if DEV_MODE:
     CHECKPOINT_DB_PATH = os.path.join(
@@ -90,6 +94,33 @@ if DEV_MODE:
     )
 else:
     CHECKPOINT_DB_PATH = os.getenv("CHECKPOINT_DB_PATH", "hospital_agent_checkpoints.sqlite")
+
+
+def make_checkpointer():
+    """Return (checkpointer, description). PostgreSQL when CHECKPOINT_DATABASE_URL is set, else SQLite."""
+    if CHECKPOINT_DATABASE_URL:
+        try:
+            from langgraph.checkpoint.postgres import PostgresSaver
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+        except ImportError as exc:  # optional dependency
+            raise RuntimeError(
+                "CHECKPOINT_DATABASE_URL is set but the PostgreSQL packages are missing. "
+                "Install them with: pip install langgraph-checkpoint-postgres 'psycopg[binary,pool]'"
+            ) from exc
+        pool = ConnectionPool(
+            conninfo=CHECKPOINT_DATABASE_URL,
+            max_size=10,
+            kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+            open=True,
+        )
+        saver = PostgresSaver(pool)
+        saver.setup()  # creates the checkpoint tables on first run; safe to repeat
+        return saver, "postgres, persistent"
+
+    conn = sqlite3.connect(CHECKPOINT_DB_PATH, check_same_thread=False)
+    mode = "dev, ephemeral" if DEV_MODE else "prod, persistent on local disk"
+    return SqliteSaver(conn), f"sqlite ({mode}): {CHECKPOINT_DB_PATH}"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -165,10 +196,10 @@ def build_app():
 
     graph.add_edge("output_guardrail", END)
 
-    conn = sqlite3.connect(CHECKPOINT_DB_PATH, check_same_thread=False)
-    checkpointer = SqliteSaver(conn)
+    checkpointer, description = make_checkpointer()
+    print(f"✅ Checkpointer: {description}")
     return graph.compile(checkpointer=checkpointer)
 
 
 app = build_app()
-print(f"✅ Graph compiled ({'dev, ephemeral' if DEV_MODE else 'prod, persistent'} checkpointer: {CHECKPOINT_DB_PATH})")
+print("✅ Graph compiled")

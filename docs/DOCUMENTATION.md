@@ -201,7 +201,7 @@ Constants: `VALID_CLEARANCES`, `SENSITIVE_INTENTS = {"hr_salary", "patient"}`, `
 
 ### `core/graph.py`
 
-Routing functions: `route_after_guardrail`, `route_from_medic_astro`, `route_after_reviewer`, `route_after_human`. The checkpointer is `SqliteSaver`:
+Routing functions: `route_after_guardrail`, `route_from_medic_astro`, `route_after_reviewer`, `route_after_human`. The checkpointer comes from `make_checkpointer()`: PostgreSQL when `CHECKPOINT_DATABASE_URL` is set, otherwise `SqliteSaver`:
 
 | `DEV_MODE` | Checkpoint database |
 |---|---|
@@ -247,6 +247,10 @@ Create a `.env` file in the project root. Never commit it.
 | `LANGSMITH_API_KEY` | No | Enables LangSmith tracing |
 | `DEV_MODE` | No (default `true`) | Ephemeral or persistent checkpoints |
 | `CHECKPOINT_DB_PATH` | No | Checkpoint file when `DEV_MODE=false` |
+| `CHECKPOINT_DATABASE_URL` | No | PostgreSQL URL; when set, checkpoints go to Postgres instead of SQLite (needs `langgraph-checkpoint-postgres` and `psycopg[binary,pool]`) |
+| `APP_USERNAME`, `APP_PASSWORD` | No | Turns on a login screen for the whole app |
+| `REQUIRE_LOGIN` | No (default `false`; `true` in the Docker image) | Refuse to start without `APP_USERNAME` / `APP_PASSWORD` |
+| `PORT`, `GRADIO_SERVER_NAME` | No (default `7860`, `127.0.0.1`) | Listen port and interface; the Docker image uses `8080` and `0.0.0.0` |
 | `GRADIO_SHARE` | No (default `false`) | Creates a public Gradio link when `true` |
 
 Note: the README lists only three keys. The code also reads the Tavily and Turso variables above, so the app will fail at startup without them.
@@ -359,3 +363,5 @@ A dev container (`.devcontainer/devcontainer.json`) is included for VS Code and 
 ## License
 
 MIT. See `LICENSE`.
+
+See [DEPLOY_GCP.md](DEPLOY_GCP.md) for deploying to Google Cloud Run.
